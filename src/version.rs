@@ -1,10 +1,15 @@
-/// Returns a human-readable version string that includes the package
-/// version, Git commit hash, build date, and target triple.
+//! Version information for the crate.
+
+/// Return the package version with the Git hash and UTC build date when
+/// available.
 #[must_use]
 pub fn version_string() -> String {
   let version = env!("CARGO_PKG_VERSION");
-  let git_hash = env!("SHORTENER_GIT_HASH");
-  let build_date = env!("SHORTENER_BUILD_DATE");
-  let target = env!("SHORTENER_TARGET");
-  format!("{version} ({git_hash} {build_date} {target})")
+  let hash = option_env!("SHORTENER_GIT_HASH").filter(|s| !s.is_empty());
+  let date = option_env!("SHORTENER_BUILD_DATE").filter(|s| !s.is_empty());
+  match (hash, date) {
+    (Some(hash), Some(date)) => format!("{version} ({hash} {date})"),
+    (Some(value), None) | (None, Some(value)) => format!("{version} ({value})"),
+    (None, None) => version.to_owned(),
+  }
 }
