@@ -1,18 +1,21 @@
+//! Generates and validates short codes.
+
 use rand::distr::{Alphanumeric, SampleString};
 
-/// Generate a random alphanumeric code of the specified length.
+/// Generates a random alphanumeric code of the specified length.
 #[must_use]
 pub fn generate_code(length: usize) -> String {
   Alphanumeric.sample_string(&mut rand::rng(), length)
 }
 
-/// Check if a code is non-empty and contains only valid characters
-/// (letters, digits, hyphens, and underscores).
+/// Checks whether a code is nonempty and contains only ASCII letters, digits,
+/// hyphens, and underscores.
 #[must_use]
 pub fn is_valid_code(code: &str) -> bool {
   !code.is_empty() && code.chars().all(is_valid_code_char)
 }
 
+/// Checks whether a character is allowed in a custom short code.
 fn is_valid_code_char(ch: char) -> bool {
   ch.is_ascii_alphanumeric() || ['-', '_'].contains(&ch)
 }

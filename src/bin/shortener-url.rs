@@ -1,3 +1,5 @@
+//! Manages shortened URLs directly in the shortener database.
+
 use std::error;
 use std::io;
 use std::process;
@@ -20,86 +22,101 @@ use shortener::{Database, DatabaseError, generate_code, is_valid_code};
   long_version = shortener::version_string(),
 )]
 struct Cli {
-  /// Path to SQLite database for URL storage
+  /// Set the path to the SQLite database for short URLs
   #[arg(short, long, default_value = "shortener.db")]
   database: String,
 
+  /// Selects the subcommand to run
   #[command(subcommand)]
   action: Action,
 }
 
+/// Defines the subcommands supported by `shortener-url`.
 #[derive(Subcommand)]
 enum Action {
-  /// Create a short code (generates a code if none is provided)
+  /// Assign a custom or generated short code to a URL
   Create {
-    /// Target URL to shorten
+    /// Specify the target URL to shorten
     url: String,
 
-    /// Custom short code; generated if omitted
+    /// Specify a custom code in place of a generated one
     code: Option<String>,
 
-    /// Length of generated short codes
+    /// Set the length of generated short codes
     #[arg(long, default_value_t = 6)]
     code_length: usize,
 
-    /// Creator name recorded for the new short code (defaults to current system
-    /// user)
+    /// Set the creator's name (defaults to the current system user)
     #[arg(long)]
     created_by: Option<String>,
   },
 
   /// List all short codes
   List {
-    /// Output format for listing URLs
+    /// Set the output format for the URL list
     #[arg(long, default_value = "table", value_enum)]
     format: ListFormat,
   },
 
-  /// Get information about a short code
+  /// Show information about a short code
   Get {
-    /// Short code to look up
+    /// Specify the short code to look up
     code: String,
 
-    /// Output format for code information;
-    /// if omitted, only the target URL is shown
+    /// Set the format for code details (shows only the target URL by default)
     #[arg(long, value_enum)]
     format: Option<GetFormat>,
   },
 
   /// Delete a short code
   Delete {
-    /// Short code to delete
+    /// Specify the short code to delete
     code: String,
   },
 
-  /// Output a shell completion script to stdout
+  /// Write a shell completion script to stdout
   Completions {
-    /// Shell to generate completions for
+    /// Select the shell for the completion script
     shell: Shell,
   },
 }
 
+/// Defines the output formats for the `list` subcommand.
 #[derive(clap::ValueEnum, Clone)]
 enum ListFormat {
+  /// Show one row per code with UTC timestamps
   Table,
+  /// Print a JSON array with Unix timestamps
   Json,
+  /// Print CSV rows with a header and Unix timestamps
   Csv,
 }
 
+/// Defines the formats accepted by `get --format`.
 #[derive(clap::ValueEnum, Clone)]
 enum GetFormat {
+  /// Show labeled fields with UTC timestamps
   Plain,
+  /// Print a JSON object with Unix timestamps
   Json,
+  /// Print a CSV row with a header and Unix timestamps
   Csv,
 }
 
+/// Represents a short URL as a table row.
 #[derive(Tabled)]
 struct UrlInfoTabled {
+  /// Shows the short code.
   code: String,
+  /// Shows the target URL.
   url: String,
+  /// Shows the creation time in UTC.
   created_at: String,
+  /// Identifies the creator of the code.
   created_by: String,
+  /// Shows the number of hits recorded for the code.
   hits: i64,
+  /// Shows the last hit time in UTC, or `never` if there are no hits.
   last_hit: String,
 }
 
@@ -116,13 +133,20 @@ impl From<UrlInfo> for UrlInfoTabled {
   }
 }
 
+/// Represents a short URL with Unix timestamps for JSON and CSV output.
 #[derive(Serialize)]
 struct UrlInfoRaw {
+  /// Holds the short code.
   code: String,
+  /// Holds the target URL.
   url: String,
+  /// Records the creation time in seconds since the Unix epoch.
   created_at: i64,
+  /// Identifies the creator of the code.
   created_by: String,
+  /// Holds the number of hits recorded for the code.
   hits: i64,
+  /// Holds the Unix timestamp of the last hit, or `None` if there are no hits.
   last_hit: Option<i64>,
 }
 
@@ -139,11 +163,13 @@ impl From<UrlInfo> for UrlInfoRaw {
   }
 }
 
+/// Prints an error to standard error and exits with status 1.
 fn die(message: impl AsRef<str>) -> ! {
   eprintln!("{message}", message = message.as_ref());
   process::exit(1);
 }
 
+/// Formats a Unix timestamp in UTC, keeping the raw value if out of range.
 fn format_timestamp(ts: i64) -> String {
   Utc.timestamp_opt(ts, 0).single().map_or_else(
     || ts.to_string(),
@@ -151,14 +177,17 @@ fn format_timestamp(ts: i64) -> String {
   )
 }
 
+/// Formats the last hit time or returns `never` for an unused code.
 fn format_optional_timestamp(ts: Option<i64>) -> String {
   ts.map_or_else(|| "never".to_owned(), format_timestamp)
 }
 
+/// Checks whether the input parses as an HTTP or HTTPS URL.
 fn is_valid_http_url(input: &str) -> bool {
   Url::parse(input).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
 }
 
+/// Uses `USER` or `USERNAME` as the creator, falling back to `unknown`.
 fn default_created_by() -> String {
   std::env::var("USER")
     .or_else(|_| std::env::var("USERNAME"))
@@ -211,6 +240,7 @@ fn main() {
   }
 }
 
+/// Tries up to three random codes and prints the first one stored for the URL.
 fn create_generated(
   database: &Database,
   url: &str,
@@ -237,6 +267,7 @@ fn create_generated(
   die("Could not generate a code; try again");
 }
 
+/// Validates the URL and custom code, stores the mapping, and prints the code.
 fn create_custom(
   database: &Database,
   url: &str,
@@ -258,6 +289,7 @@ fn create_custom(
   }
 }
 
+/// Prints all short URLs in creation order using the selected format.
 fn list_codes(database: &Database, format: &ListFormat) {
   let codes = match database.list_codes() {
     Ok(codes) => codes,
@@ -296,6 +328,7 @@ fn list_codes(database: &Database, format: &ListFormat) {
   }
 }
 
+/// Prints the target URL or formatted details without recording a hit.
 fn get_code(database: &Database, code: &str, format: Option<&GetFormat>) {
   let info = match database.get_url_info(code) {
     Ok(info) => info,
@@ -336,6 +369,7 @@ fn get_code(database: &Database, code: &str, format: Option<&GetFormat>) {
   }
 }
 
+/// Removes a short code and its URL mapping from the database.
 fn delete_code(database: &Database, code: &str) {
   match database.delete_code(code) {
     Ok(()) => println!("Code deleted successfully"),

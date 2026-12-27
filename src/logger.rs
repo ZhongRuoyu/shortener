@@ -1,3 +1,5 @@
+//! Logs server activity to standard output and a file.
+
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::sync::Mutex;
@@ -5,18 +7,17 @@ use std::sync::Mutex;
 use chrono::Local;
 use log::{LevelFilter, Log, Metadata, Record};
 
-/// A simple logger that writes timestamped messages to both stdout
-/// and a file.
+/// Writes timestamped messages to both stdout and a file.
 pub struct Logger {
+  /// Serializes writes to the log file to keep concurrent entries separate.
   file: Mutex<File>,
 }
 
 impl Logger {
   /// Initializes the global logger, writing log messages to `path`.
   ///
-  /// The log file is created if it does not exist and appended to if
-  /// it does. On Unix systems the file is created with `0600`
-  /// permissions.
+  /// Creates the log file if it does not exist or appends to it otherwise.
+  /// On Unix systems, it creates the file with `0600` permissions.
   ///
   /// # Errors
   ///
@@ -61,6 +62,7 @@ impl Log for Logger {
   fn flush(&self) {}
 }
 
+/// Formats the current local time with microsecond precision.
 fn timestamp() -> String {
   Local::now().format("%Y-%m-%d %H:%M:%S%.6f").to_string()
 }

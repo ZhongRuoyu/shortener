@@ -1,6 +1,6 @@
-//! Version information for the crate.
+//! Provides version information for the crate.
 
-/// Return the package version with the Git hash and UTC build date when
+/// Returns the package version with the Git hash and UTC build date when
 /// available.
 #[must_use]
 pub fn version_string() -> String {

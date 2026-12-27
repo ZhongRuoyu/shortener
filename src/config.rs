@@ -1,20 +1,22 @@
-/// Runtime configuration for the shortener server.
+//! Defines settings for HTTP requests, URL generation, storage, and logging.
+
+/// Configures the URL shortener at runtime.
 #[derive(Clone, Debug)]
 pub struct Config {
-  /// Whether authentication is required for creating short URLs.
+  /// Determines whether creating short URLs requires authentication.
   pub auth: bool,
-  /// TCP port the HTTP server listens on.
+  /// Specifies the TCP port the HTTP server listens on.
   pub listen_port: u16,
-  /// URL prefix prepended to short codes, e.g. `https://example.com/`.
+  /// Specifies the prefix for short URLs, e.g. `https://example.com/`.
   pub url_prefix: String,
-  /// Optional URL to redirect the root path (`/`) to.
+  /// Specifies the optional redirect destination for the root path (`/`).
   pub main_page: Option<String>,
-  /// Number of random characters in a generated short code.
+  /// Sets the number of random characters in a generated short code.
   pub code_length: usize,
-  /// Filesystem path to the SQLite database file.
+  /// Specifies the path to the SQLite database file.
   pub database: String,
-  /// Filesystem path to the access log file.
+  /// Specifies the path to the access log file.
   pub log_file: String,
-  /// Whether to trust `X-Forwarded-For` headers from a reverse proxy.
+  /// Determines whether the server trusts a proxy's `X-Forwarded-For` header.
   pub trust_proxy: bool,
 }

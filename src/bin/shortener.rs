@@ -1,3 +1,5 @@
+//! Runs the URL shortener HTTP server.
+
 use std::io;
 use std::process;
 
@@ -6,54 +8,56 @@ use clap_complete::Shell;
 
 use shortener::{Config, Logger, Shortener};
 
-/// URL shortener server
+/// Serve the URL shortener over HTTP
 #[derive(Parser)]
 #[command(
   version,
   long_version = shortener::version_string(),
 )]
 struct Cli {
-  /// Enable authentication for URL shortening
+  /// Require authentication to create short URLs
   #[arg(long)]
   auth: bool,
 
-  /// Port to listen for HTTP requests
+  /// Set the listening port for HTTP requests
   #[arg(long, default_value_t = 8080)]
   listen_port: u16,
 
-  /// Prefix to shortened URL, e.g. <https://example.com/>
+  /// Set the prefix for short URLs, e.g. <https://example.com/>
   #[arg(long)]
   url_prefix: Option<String>,
 
-  /// URL for main page of shortener; leave blank for default home page
+  /// Redirect the root path to this URL in place of the default home page
   #[arg(long)]
   main_page: Option<String>,
 
-  /// Length of shortened code
+  /// Set the length of generated short codes
   #[arg(long, default_value_t = 6)]
   code_length: usize,
 
-  /// Path to SQLite database for URL and API key storage
+  /// Set the path to the SQLite database for URLs and API keys
   #[arg(long, default_value = "shortener.db")]
   database: String,
 
-  /// Path to access log file
+  /// Set the path to the access log file
   #[arg(long, default_value = "access.log")]
   log_file: String,
 
-  /// Trust X-Forwarded-For header from reverse proxy
+  /// Trust the X-Forwarded-For header from a reverse proxy
   #[arg(long)]
   trust_proxy: bool,
 
+  /// Selects a subcommand to run instead of starting the server
   #[command(subcommand)]
   command: Option<Command>,
 }
 
+/// Defines subcommands that run without starting the HTTP server.
 #[derive(Subcommand)]
 enum Command {
-  /// Output a shell completion script to stdout
+  /// Write a shell completion script to stdout
   Completions {
-    /// Shell to generate completions for
+    /// Select the shell for the completion script
     shell: Shell,
   },
 }

@@ -1,3 +1,5 @@
+//! Stores short URLs, users, and API keys in SQLite.
+
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
@@ -6,24 +8,24 @@ use thiserror::Error;
 
 use crate::api_key::{generate_api_key, hash_api_key};
 
-/// Information about a shortened URL entry.
+/// Describes a shortened URL and its access history.
 #[derive(Debug)]
 pub struct UrlInfo {
-  /// The short code.
+  /// Holds the short code.
   pub code: String,
-  /// The target URL.
+  /// Holds the target URL.
   pub url: String,
-  /// Unix timestamp of when this code was created.
+  /// Records the creation time in seconds since the Unix epoch.
   pub created_at: i64,
-  /// The creator of this code.
+  /// Identifies the creator of the code.
   pub created_by: String,
-  /// Number of times this code has been accessed.
+  /// Counts accesses to the short URL.
   pub hits: i64,
-  /// Unix timestamp of the last access, or `None` if never accessed.
+  /// Holds the Unix timestamp of the last hit, or `None` if never accessed.
   pub last_hit: Option<i64>,
 }
 
-/// Errors that can arise from database operations.
+/// Describes why a database operation fails.
 #[derive(Debug, Error)]
 pub enum DatabaseError {
   /// The requested resource does not exist.
@@ -35,27 +37,28 @@ pub enum DatabaseError {
   /// A short code with the given value already exists.
   #[error("code already in use")]
   CodeAlreadyInUse,
-  /// A unique API key could not be generated after several attempts.
+  /// The key generator fails to produce a unique API key after several tries.
   #[error("could not generate API key")]
   CouldNotGenerateApiKey,
-  /// A base64 decoding error while processing an API key.
+  /// The API key fails base64 decoding.
   #[error(transparent)]
   ApiKey(#[from] base64::DecodeError),
-  /// An underlying SQLite error.
+  /// SQLite reports an error.
   #[error(transparent)]
   Sqlite(#[from] rusqlite::Error),
 }
 
-/// Thread-safe wrapper around a SQLite connection for URL and API key storage.
+/// Provides thread-safe access to short URLs, users, and API keys in SQLite.
 pub struct Database {
+  /// Protects the SQLite connection shared by all callers.
   connection: Mutex<Connection>,
 }
 
 impl Database {
-  /// Opens (and optionally creates) the database at `path`.
+  /// Opens the database at `path`.
   ///
-  /// Set `create` to `true` to allow creating a new database file;
-  /// set it to `false` to fail if the file does not already exist.
+  /// If the file is missing, this method creates it when `create` is `true`
+  /// and returns an error otherwise.
   ///
   /// # Errors
   ///
@@ -491,6 +494,11 @@ impl Database {
     Ok(())
   }
 
+  /// Locks the connection for the duration of a database operation.
+  ///
+  /// # Panics
+  ///
+  /// Panics if a previous caller panicked while holding the lock.
   fn connection(&self) -> MutexGuard<'_, Connection> {
     self.connection.lock().expect("database mutex poisoned")
   }
@@ -505,6 +513,7 @@ impl Database {
   }
 }
 
+/// Checks whether SQLite reports a constraint violation.
 fn is_constraint(error: &rusqlite::Error) -> bool {
   matches!(
     error,

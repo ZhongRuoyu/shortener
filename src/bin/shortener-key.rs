@@ -1,3 +1,5 @@
+//! Manages users and API keys in the shortener database.
+
 use std::io;
 use std::process;
 
@@ -13,62 +15,65 @@ use shortener::{Database, DatabaseError};
   long_version = shortener::version_string(),
 )]
 struct Cli {
-  /// Path to SQLite database for API key storage
+  /// Set the path to the SQLite database for users and API keys
   #[arg(short, long, default_value = "shortener.db")]
   database: String,
 
+  /// Selects the subcommand to run
   #[command(subcommand)]
   action: Action,
 }
 
+/// Defines the subcommands supported by `shortener-key`.
 #[derive(Subcommand)]
 enum Action {
   /// Create a new user
   CreateUser {
-    /// Username to create
+    /// Set the new user's name
     username: String,
   },
 
-  /// List all users
+  /// List all active users
   ListUsers,
 
-  /// Delete a user
+  /// Deactivate a user and all of their API keys
   DeleteUser {
-    /// Username to delete
+    /// Identify the user to deactivate
     username: String,
   },
 
   /// Create an API key for a user
   CreateKey {
-    /// Username to create a key for
+    /// Identify the owner of the new API key
     username: String,
   },
 
-  /// Check an API key or key hash
+  /// Check an API key or its hash
   CheckKey {
-    /// API key or key hash to check
+    /// Specify the API key or hash to check
     key: String,
   },
 
-  /// List API key hashes for a user
+  /// List the hashes of a user's active API keys
   ListKeys {
-    /// Username to list key hashes for
+    /// Identify the owner of the keys to list
     username: String,
   },
 
-  /// Delete an API key or key hash
+  /// Revoke an API key by value or hash
   DeleteKey {
-    /// API key or key hash to delete
+    /// Identify the API key by its value or hash
     key: String,
   },
 
-  /// Output a shell completion script to stdout
+  /// Write a shell completion script to stdout
   Completions {
-    /// Shell to generate completions for
+    /// Select the shell for the completion script
     shell: Shell,
   },
 }
 
+/// Prints an error to standard error and exits with status 1.
 fn die(message: impl AsRef<str>) -> ! {
   eprintln!("{message}", message = message.as_ref());
   process::exit(1);
@@ -108,6 +113,7 @@ fn main() {
   }
 }
 
+/// Creates an active user, failing if the username is already taken.
 fn create_user(database: &Database, username: &str) {
   match database.create_user(username) {
     Ok(()) => println!("User created successfully"),
@@ -116,6 +122,7 @@ fn create_user(database: &Database, username: &str) {
   }
 }
 
+/// Prints active usernames, one per line.
 fn list_users(database: &Database) {
   match database.list_users() {
     Ok(users) => {
@@ -127,6 +134,7 @@ fn list_users(database: &Database) {
   }
 }
 
+/// Deactivates a user and all of their API keys.
 fn delete_user(database: &Database, username: &str) {
   match database.delete_user(username) {
     Ok(()) => println!("User deleted successfully"),
@@ -135,6 +143,7 @@ fn delete_user(database: &Database, username: &str) {
   }
 }
 
+/// Creates an API key for an active user and prints its plaintext value.
 fn create_key(database: &Database, username: &str) {
   match database.create_api_key(username) {
     Ok(key) => println!("{key}"),
@@ -143,6 +152,7 @@ fn create_key(database: &Database, username: &str) {
   }
 }
 
+/// Validates a key or its hash and prints the associated username.
 fn check_key(database: &Database, key: &str) {
   match database.check_api_key(key) {
     Ok(username) => println!("Valid (user: {username})"),
@@ -155,6 +165,7 @@ fn check_key(database: &Database, key: &str) {
   }
 }
 
+/// Prints the hashes of a user's active API keys, one per line.
 fn list_keys(database: &Database, username: &str) {
   match database.list_api_keys(username) {
     Ok(keys) => {
@@ -166,6 +177,7 @@ fn list_keys(database: &Database, username: &str) {
   }
 }
 
+/// Revokes an API key identified by its plaintext value or hash.
 fn delete_key(database: &Database, key: &str) {
   match database.delete_api_key(key) {
     Ok(()) => println!("API key deleted successfully"),

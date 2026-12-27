@@ -1,3 +1,5 @@
+//! Handles HTTP requests to create and resolve short URLs.
+
 use std::io;
 use std::net::{Ipv6Addr, SocketAddr};
 use std::sync::Arc;
@@ -16,16 +18,21 @@ use crate::code::{generate_code, is_valid_code};
 use crate::config::Config;
 use crate::database::{Database, DatabaseError};
 
+/// Limits the size of a POST body in bytes.
 const MAX_BODY_SIZE: usize = 8192;
 
-/// The URL shortener HTTP server.
+/// Serves the URL shortener over HTTP.
 pub struct Shortener {
+  /// Holds the state passed to the router when the server starts.
   state: AppState,
 }
 
+/// Shares the server configuration and database across HTTP requests.
 #[derive(Clone)]
 struct AppState {
+  /// Provides settings for the listener and request handlers.
   config: Arc<Config>,
+  /// Stores URL mappings, hit counts, and API keys.
   database: Arc<Database>,
 }
 
@@ -73,6 +80,7 @@ impl Shortener {
   }
 }
 
+/// Routes GET and POST requests by path and rejects other HTTP methods.
 async fn handle_request(
   State(state): State<AppState>,
   ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
@@ -101,6 +109,7 @@ async fn handle_request(
   }
 }
 
+/// Redirects root requests to the configured main page or returns a greeting.
 fn homepage_handler(
   state: &AppState,
   remote_addr: SocketAddr,
@@ -117,6 +126,7 @@ fn homepage_handler(
   }
 }
 
+/// Looks up the short code, records a hit, and redirects to the target URL.
 fn redirect_handler(
   state: &AppState,
   remote_addr: SocketAddr,
@@ -143,6 +153,8 @@ fn redirect_handler(
   }
 }
 
+/// Shortens the URL in the POST body using the path as a custom code if given.
+/// Attributes the code to the API key owner when authentication is enabled.
 async fn create_code_handler(
   state: &AppState,
   remote_addr: SocketAddr,
@@ -251,6 +263,7 @@ async fn create_code_handler(
   plain_response(format!("{new_url}\n"))
 }
 
+/// Tries up to three times to store a random code, returning `None` on failure.
 fn create_generated_code(
   state: &AppState,
   target_url: &str,
@@ -288,10 +301,13 @@ fn create_generated_code(
   Some(code)
 }
 
+/// Checks whether the input parses as an HTTP or HTTPS URL.
 fn is_valid_http_url(input: &str) -> bool {
   Url::parse(input).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
 }
 
+/// Uses the first `X-Forwarded-For` entry when proxy headers are trusted.
+/// Falls back to the peer IP address if the entry is missing or empty.
 fn get_client_host(
   config: &Config,
   remote_addr: SocketAddr,
@@ -313,11 +329,13 @@ fn get_client_host(
   }
 }
 
+/// Strips the leading slash and percent-decodes the remaining path as a code.
 fn code_from_path(path: &str) -> String {
   let code = path.strip_prefix("/").unwrap_or(path);
   percent_decode_str(code).decode_utf8_lossy().into_owned()
 }
 
+/// Returns a `200 OK` response with the supplied body.
 fn plain_response(body: impl Into<Body>) -> Response {
   Response::builder()
     .status(StatusCode::OK)
@@ -325,6 +343,7 @@ fn plain_response(body: impl Into<Body>) -> Response {
     .expect("response should build")
 }
 
+/// Returns a plain-text error response with content sniffing disabled.
 fn http_error(status: StatusCode, message: &str) -> Response {
   Response::builder()
     .status(status)
@@ -334,6 +353,7 @@ fn http_error(status: StatusCode, message: &str) -> Response {
     .expect("response should build")
 }
 
+/// Returns a `302 Found` response with the destination in the header and body.
 fn redirect_response(location: &str) -> Response {
   Response::builder()
     .status(StatusCode::FOUND)
