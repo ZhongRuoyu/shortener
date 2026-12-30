@@ -103,7 +103,7 @@ async fn handle_request(
     }
     _ => {
       let client_host = get_client_host(&state.config, remote_addr, &headers);
-      log::info!("{client_host} {method} {uri} Method not allowed");
+      log::info!("{client_host} {method} {uri} [Method not allowed]");
       http_error(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed")
     }
   }
